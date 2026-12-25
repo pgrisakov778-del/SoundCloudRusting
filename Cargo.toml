@@ -1,0 +1,28 @@
+[package]
+name = "soundcloud-desk"
+version = "2.0.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol", "tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+tauri-plugin-single-instance = "2"
+discord-rich-presence = "0.2"
+ureq = { version = "2", features = ["json"] }
+self-replace = "1"
+tauri-plugin-window-state = "2"
+tauri-plugin-autostart = "2"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+panic = "abort"
+lto = true
+strip = true
