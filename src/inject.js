@@ -72,18 +72,35 @@ if (window.top === window && location.hostname.endsWith('soundcloud.com')) {
     queue.push(...batch);
     if (!queue.length) throw new Error('пусто');
   }
+  // переход внутри сайта без перезагрузки: роутер SoundCloud слушает popstate
   function go(path) {
-    const a = document.createElement('a'); a.href = path; document.body.append(a); a.click(); a.remove();
+    history.pushState({}, '', path);
+    dispatchEvent(new PopStateEvent('popstate'));
   }
+  const playingPath = () => {
+    const a = document.querySelector('.playbackSoundBadge__titleLink');
+    return a?.getAttribute('href') ? new URL(a.getAttribute('href'), location.origin).pathname : '';
+  };
+  let fails = 0;
   function playNext() {
     current = queue.shift();
-    if (!current) return;
+    if (!current) return stopWave();
     store('scdHeard', [...store('scdHeard'), current.id].slice(-500));
-    const path = new URL(current.permalink_url).pathname, mine = current;
+    const mine = current, path = mine.path = new URL(mine.permalink_url).pathname;
+    // после трёх неудач подряд волна останавливается, а не листает страницы без конца
+    const failed = () => {
+      if (current !== mine) return;
+      if (++fails < 3) return playNext();
+      fails = 0; stopWave(); toast('Волна не смогла включить трек и остановилась');
+    };
     go(path);
-    wait(() => location.pathname === path && document.querySelector('.fullHero__title .sc-button-play, .soundTitle__playButton .sc-button-play'),
-      b => { if (current !== mine) return; if (!b.classList.contains('sc-button-pause')) b.click(); mine.started = Date.now(); },
-      () => playNext(), 20);
+    wait(() => document.querySelector('.fullHero .sc-button-play, .fullHero__title .sc-button-play, .soundTitle__playButton .sc-button-play'),
+      btn => {
+        if (current !== mine) return;
+        if (!btn.classList.contains('sc-button-pause')) btn.click();
+        // трек засчитан, только когда он правда появился в плеере
+        wait(() => playingPath() === path, () => { if (current === mine) { mine.started = Date.now(); fails = 0; } }, failed, 20);
+      }, failed, 20);
     if (queue.length < 5 && !filling) filling = fill().catch(() => {}).finally(() => filling = null);
   }
   function advance() {
@@ -107,8 +124,8 @@ if (window.top === window && location.hostname.endsWith('soundcloud.com')) {
     clearInterval(waveTimer);
     // трек кончился или его переключили: сайт ставит свой, а мы — следующий из волны
     waveTimer = setInterval(() => {
-      const title = document.querySelector('.playbackSoundBadge__titleLink')?.title;
-      if (current?.started && Date.now() - current.started > 4000 && title && title.trim() !== current.title.trim()) advance();
+      const now = playingPath();
+      if (current?.started && Date.now() - current.started > 4000 && now && now !== current.path) advance();
     }, 700);
     const bad = document.createElement('button');
     bad.id = 'scd-dislike'; bad.textContent = '✕ Не то'; bad.title = 'Больше не ставить этого исполнителя';
