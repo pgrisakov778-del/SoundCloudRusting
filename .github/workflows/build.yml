@@ -1,0 +1,18 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+        env:
+          BUILD: ${{ github.run_number }}
+      - run: gh release create "v${{ github.run_number }}" target/release/soundcloud-desk.exe --target "${{ github.sha }}" --title "Сборка ${{ github.run_number }}" --notes "Автосборка"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with: { name: SoundCloudDesk, path: target/release/soundcloud-desk.exe }
